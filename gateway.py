@@ -1,9 +1,10 @@
 """Dispatch against the two challenge processors, never their admin APIs."""
 
 from enum import Enum, auto
+from http.client import HTTPException
 import json
 from urllib.error import HTTPError, URLError
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 
 class Outcome(Enum):
@@ -21,7 +22,7 @@ class Gateway:
     def __init__(self, default, fallback, timeout):
         self.processors = {"default": default.rstrip("/"), "fallback": fallback.rstrip("/")}
         self.timeout = timeout
-        self.opener = build_opener(NoRedirect)
+        self.opener = build_opener(ProxyHandler({}), NoRedirect)
 
     def send(self, route, payment, replay):
         req = Request(self.processors[route] + "/payments", data=payment.processor_body(),
@@ -41,10 +42,10 @@ class Gateway:
                         expected = f"Payment could not be processed. CorrelationId already exists: {payment.key}."
                         if message.startswith(expected):
                             return Outcome.ACCEPTED
-                except (OSError, ValueError, AttributeError):
+                except (OSError, HTTPException, ValueError, AttributeError):
                     pass
                 return Outcome.AMBIGUOUS
-        except (URLError, OSError):
+        except (URLError, OSError, HTTPException):
             return Outcome.AMBIGUOUS
 
     def process(self, ledger, incoming):

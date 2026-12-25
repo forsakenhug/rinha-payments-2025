@@ -1,0 +1,4 @@
+.git
+.qa
+__pycache__
+*.sqlite3*
